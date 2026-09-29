@@ -68,3 +68,21 @@ def statement(account, from_ts, to_ts):
                     f"Період {window} с перевищує ліміт monobank {MAX_WINDOW_SEC} с (31 доба + 1 год)",
                     hint="Розбити період на кілька викликів по 31 добі або менше")
     return _get(f"/personal/statement/{account}/{from_ts}/{to_ts}")
+
+
+def statement_windows(account, from_ts, to_ts):
+    items, seen, windows, end = [], set(), 0, to_ts
+    while end > from_ts:
+        start = max(from_ts, end - MAX_WINDOW_SEC)
+        resp = statement(account, start, end)
+        if "error" in resp:
+            if not windows:
+                return resp
+            return {"data": items, "windows": windows, "covered_from": end, "stopped_by": resp}
+        for t in resp["data"]:
+            if t["id"] not in seen:
+                seen.add(t["id"])
+                items.append(t)
+        windows += 1
+        end = start
+    return {"data": items, "windows": windows, "covered_from": from_ts}
